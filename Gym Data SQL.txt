@@ -1,0 +1,324 @@
+-- A Test Database by John Paul Rodriguez
+
+-- Based on the Kaggle database : Daily Gym Attendance and Workout Activity Data
+
+-- https://www.kaggle.com/datasets/jayjoshi37/daily-gym-attendance-and-workout-activity-data?resource=download 
+
+SELECT 
+    workout_type,
+    COUNT(*) as total_present
+FROM daily_gym_attendance_workout_data
+WHERE attendance_status = 'Present'
+GROUP BY workout_type
+ORDER BY total_present DESC;
+
+-- 1. Total Members and Visits
+SELECT 
+    COUNT(DISTINCT member_id) as total_unique_members,
+    COUNT(*) as total_visits,
+    SUM(CASE WHEN attendance_status = 'Present' THEN 1 ELSE 0 END) as total_present,
+    SUM(CASE WHEN attendance_status = 'Absent' THEN 1 ELSE 0 END) as total_absent
+FROM daily_gym_attendance_workout_data;
+
+-- 2. Overall Statistics
+SELECT 
+    ROUND(AVG(age), 1) as average_age,
+    ROUND(AVG(calories_burned), 1) as avg_calories,
+    ROUND(AVG(workout_duration_minutes), 1) as avg_duration,
+    MAX(calories_burned) as max_calories,
+    MIN(calories_burned) as min_calories
+FROM daily_gym_attendance_workout_data
+WHERE attendance_status = 'Present';
+
+
+-- ==================== WORKOUT ANALYSIS ====================
+
+-- 3. Members Present by Workout Type (FOR BAR CHART)
+SELECT 
+    workout_type,
+    COUNT(*) as total_present
+FROM daily_gym_attendance_workout_data
+WHERE attendance_status = 'Present'
+GROUP BY workout_type
+ORDER BY total_present DESC;
+
+-- 4. Workout Performance Metrics
+SELECT 
+    workout_type,
+    COUNT(*) as total_sessions,
+    ROUND(AVG(calories_burned), 2) as avg_calories,
+    ROUND(AVG(workout_duration_minutes), 2) as avg_duration,
+    ROUND(AVG(CAST(calories_burned AS FLOAT) / workout_duration_minutes), 2) as calories_per_minute
+FROM daily_gym_attendance_workout_data
+WHERE attendance_status = 'Present' AND workout_duration_minutes > 0
+GROUP BY workout_type
+ORDER BY avg_calories DESC;
+
+-- 5. Most Popular Workouts
+SELECT 
+    workout_type,
+    COUNT(*) as frequency,
+    ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM daily_gym_attendance_workout_data), 2) as percentage
+FROM daily_gym_attendance_workout_data
+GROUP BY workout_type
+ORDER BY frequency DESC;
+
+
+-- ==================== MEMBERSHIP ANALYSIS ====================
+
+-- 6. Membership Type Distribution (FOR PIE CHART)
+SELECT 
+    membership_type,
+    COUNT(*) as member_count,
+    ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM daily_gym_attendance_workout_data), 2) as percentage
+FROM daily_gym_attendance_workout_data
+GROUP BY membership_type
+ORDER BY member_count DESC;
+
+-- 7. Membership Type Performance
+SELECT 
+    membership_type,
+    COUNT(*) as total_bookings,
+    SUM(CASE WHEN attendance_status = 'Present' THEN 1 ELSE 0 END) as present_count,
+    ROUND(SUM(CASE WHEN attendance_status = 'Present' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) as attendance_rate,
+    ROUND(AVG(calories_burned), 2) as avg_calories
+FROM daily_gym_attendance_workout_data
+GROUP BY membership_type
+ORDER BY attendance_rate DESC;
+
+
+-- ==================== DEMOGRAPHIC ANALYSIS ====================
+
+-- 8. Gender Distribution (FOR PIE CHART)
+SELECT 
+    gender,
+    COUNT(*) as count,
+    ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM daily_gym_attendance_workout_data), 2) as percentage
+FROM daily_gym_attendance_workout_data
+GROUP BY gender;
+
+-- 9. Gender by Workout Type
+SELECT 
+    workout_type,
+    gender,
+    COUNT(*) as count
+FROM daily_gym_attendance_workout_data
+GROUP BY workout_type, gender
+ORDER BY workout_type, count DESC;
+
+-- 10. Age Group Analysis (FOR BAR CHART)
+SELECT 
+    CASE 
+        WHEN age < 25 THEN '18-24'
+        WHEN age BETWEEN 25 AND 34 THEN '25-34'
+        WHEN age BETWEEN 35 AND 44 THEN '35-44'
+        WHEN age BETWEEN 45 AND 54 THEN '45-54'
+        ELSE '55+'
+    END as age_group,
+    COUNT(*) as member_count,
+    ROUND(AVG(calories_burned), 2) as avg_calories,
+    ROUND(AVG(workout_duration_minutes), 2) as avg_duration
+FROM daily_gym_attendance_workout_data
+WHERE attendance_status = 'Present'
+GROUP BY age_group
+ORDER BY 
+    CASE 
+        WHEN age < 25 THEN 1
+        WHEN age BETWEEN 25 AND 34 THEN 2
+        WHEN age BETWEEN 35 AND 44 THEN 3
+        WHEN age BETWEEN 45 AND 54 THEN 4
+        ELSE 5
+    END;
+
+
+-- ==================== TIME-BASED ANALYSIS ====================
+
+-- 11. Monthly Attendance Trends (FOR LINE CHART)
+SELECT 
+    SUBSTR(visit_date, 4, 2) as month_number,
+    CASE SUBSTR(visit_date, 4, 2)
+        WHEN '01' THEN 'January'
+        WHEN '02' THEN 'February'
+        WHEN '03' THEN 'March'
+        WHEN '04' THEN 'April'
+        WHEN '05' THEN 'May'
+        WHEN '06' THEN 'June'
+        WHEN '07' THEN 'July'
+        WHEN '08' THEN 'August'
+        WHEN '09' THEN 'September'
+        WHEN '10' THEN 'October'
+        WHEN '11' THEN 'November'
+        WHEN '12' THEN 'December'
+    END as month_name,
+    COUNT(*) as total_visits,
+    SUM(CASE WHEN attendance_status = 'Present' THEN 1 ELSE 0 END) as present_count,
+    ROUND(SUM(CASE WHEN attendance_status = 'Present' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) as attendance_rate
+FROM daily_gym_attendance_workout_data
+GROUP BY SUBSTR(visit_date, 4, 2)
+ORDER BY SUBSTR(visit_date, 4, 2);
+
+-- 12. Peak Hours Analysis (FOR BAR CHART)
+SELECT 
+    SUBSTR(check_in_time, 1, 
+        CASE WHEN INSTR(check_in_time, ':') > 0 
+        THEN INSTR(check_in_time, ':') - 1 
+        ELSE LENGTH(check_in_time) END) as hour,
+    COUNT(*) as check_ins
+FROM daily_gym_attendance_workout_data
+WHERE attendance_status = 'Present'
+GROUP BY hour
+ORDER BY CAST(hour AS INTEGER);
+
+
+-- ==================== MEMBER STATS ====================
+
+-- 13. Top 10 Most Active Members
+SELECT 
+    member_id,
+    COUNT(*) as total_visits,
+    SUM(CASE WHEN attendance_status = 'Present' THEN 1 ELSE 0 END) as present_visits,
+    ROUND(AVG(calories_burned), 2) as avg_calories,
+    ROUND(AVG(workout_duration_minutes), 2) as avg_duration
+FROM daily_gym_attendance_workout_data
+GROUP BY member_id
+ORDER BY present_visits DESC
+LIMIT 10;
+
+-- 14. Top Calorie Burners
+SELECT 
+    member_id,
+    age,
+    gender,
+    membership_type,
+    SUM(calories_burned) as total_calories,
+    ROUND(AVG(calories_burned), 2) as avg_calories_per_session,
+    COUNT(*) as total_sessions
+FROM daily_gym_attendance_workout_data
+WHERE attendance_status = 'Present'
+GROUP BY member_id, age, gender, membership_type
+ORDER BY total_calories DESC
+LIMIT 10;
+
+-- 15. Longest Workout Sessions
+SELECT 
+    member_id,
+    workout_type,
+    workout_duration_minutes,
+    calories_burned,
+    visit_date
+FROM daily_gym_attendance_workout_data
+WHERE attendance_status = 'Present'
+ORDER BY workout_duration_minutes DESC
+LIMIT 10;
+
+
+-- ==================== MEMBERS ATTENDANCE ====================
+
+-- 16. Overall Attendance Rate
+SELECT 
+    COUNT(*) as total_bookings,
+    SUM(CASE WHEN attendance_status = 'Present' THEN 1 ELSE 0 END) as present,
+    SUM(CASE WHEN attendance_status = 'Absent' THEN 1 ELSE 0 END) as absent,
+    ROUND(SUM(CASE WHEN attendance_status = 'Present' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) as attendance_percentage
+FROM daily_gym_attendance_workout_data;
+
+-- 17. Attendance by Workout Type
+SELECT 
+    workout_type,
+    COUNT(*) as total_bookings,
+    SUM(CASE WHEN attendance_status = 'Present' THEN 1 ELSE 0 END) as present,
+    SUM(CASE WHEN attendance_status = 'Absent' THEN 1 ELSE 0 END) as absent,
+    ROUND(SUM(CASE WHEN attendance_status = 'Present' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) as attendance_rate
+FROM daily_gym_attendance_workout_data
+GROUP BY workout_type
+ORDER BY attendance_rate DESC;
+
+
+-- ==================== ADVANCED MEMBERS STATS ====================
+
+-- 18. Members with Multiple Workout Types
+SELECT 
+    member_id,
+    COUNT(DISTINCT workout_type) as workout_variety,
+    COUNT(*) as total_sessions,
+    GROUP_CONCAT(DISTINCT workout_type) as workout_types
+FROM daily_gym_attendance_workout_data
+WHERE attendance_status = 'Present'
+GROUP BY member_id
+HAVING workout_variety >= 3
+ORDER BY workout_variety DESC, total_sessions DESC
+LIMIT 20;
+
+-- 19. High Performers (Above Average)
+SELECT 
+    member_id,
+    ROUND(AVG(calories_burned), 2) as avg_calories,
+    ROUND(AVG(workout_duration_minutes), 2) as avg_duration,
+    COUNT(*) as total_workouts
+FROM daily_gym_attendance_workout_data
+WHERE attendance_status = 'Present'
+GROUP BY member_id
+HAVING 
+    AVG(calories_burned) > (SELECT AVG(calories_burned) FROM daily_gym_attendance_workout_data WHERE attendance_status = 'Present')
+    AND AVG(workout_duration_minutes) > (SELECT AVG(workout_duration_minutes) FROM daily_gym_attendance_workout_data WHERE attendance_status = 'Present')
+ORDER BY avg_calories DESC
+LIMIT 10;
+
+-- 20. Members with Low Attendance
+SELECT 
+    membership_type,
+    gender,
+    COUNT(*) as total_bookings,
+    SUM(CASE WHEN attendance_status = 'Absent' THEN 1 ELSE 0 END) as absences,
+    ROUND(SUM(CASE WHEN attendance_status = 'Absent' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) as absence_rate
+FROM daily_gym_attendance_workout_data
+GROUP BY membership_type, gender
+HAVING absence_rate > 40
+ORDER BY absence_rate DESC;
+
+
+-- ==================== SUMMARY STATISTICS ====================
+
+-- 21. Complete Dashboard Summary
+SELECT 'Total Members' as metric, COUNT(DISTINCT member_id) as value FROM daily_gym_attendance_workout_data
+UNION ALL
+SELECT 'Total Visits', COUNT(*) FROM daily_gym_attendance_workout_data
+UNION ALL
+SELECT 'Attendance Rate %', ROUND(SUM(CASE WHEN attendance_status = 'Present' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) FROM daily_gym_attendance_workout_data
+UNION ALL
+SELECT 'Avg Calories', ROUND(AVG(calories_burned), 2) FROM daily_gym_attendance_workout_data WHERE attendance_status = 'Present'
+UNION ALL
+SELECT 'Avg Duration (min)', ROUND(AVG(workout_duration_minutes), 2) FROM daily_gym_attendance_workout_data WHERE attendance_status = 'Present';
+
+-- 22. Workout Type Summary
+SELECT 
+    workout_type,
+    COUNT(*) as total_sessions,
+    SUM(CASE WHEN attendance_status = 'Present' THEN 1 ELSE 0 END) as present_sessions,
+    ROUND(AVG(calories_burned), 2) as avg_calories,
+    ROUND(AVG(workout_duration_minutes), 2) as avg_duration,
+    MIN(calories_burned) as min_calories,
+    MAX(calories_burned) as max_calories
+FROM daily_gym_attendance_workout_data
+GROUP BY workout_type
+ORDER BY total_sessions DESC;
+
+
+-- ==================== QUICK FILTERS ====================
+
+-- 23. Filter: Annual Members Only
+SELECT * FROM daily_gym_attendance_workout_data 
+WHERE membership_type = 'Annual' 
+LIMIT 100;
+
+-- 24. Filter: High Calorie Workouts (>500)
+SELECT * FROM daily_gym_attendance_workout_data 
+WHERE calories_burned > 500 AND attendance_status = 'Present'
+ORDER BY calories_burned DESC
+LIMIT 100;
+
+-- 25. Filter: Young Adults (18-30)
+SELECT * FROM daily_gym_attendance_workout_data 
+WHERE age BETWEEN 18 AND 30
+ORDER BY age
+LIMIT 100;
